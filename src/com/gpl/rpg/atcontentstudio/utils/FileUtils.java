@@ -10,6 +10,7 @@ import org.json.simple.parser.JSONParser;
 import org.json.simple.parser.ParseException;
 
 import java.io.*;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -53,13 +54,34 @@ public class FileUtils {
         return o;
     }
 
-    public static Map mapFromJsonFile(File file){
-        String json = readFileToString(file);
-        if (json == null) {
-            return null;
+    public static Map<?, ?> mapFromJsonFile(File file){
+        if (file == null || !file.isFile()) {
+            throw new IllegalArgumentException("JSON file does not exist: " + file);
         }
-        Map map = (Map)FileUtils.fromJsonString(json);
-        return map;
+        if (!Files.isReadable(file.toPath())) {
+            throw new IllegalArgumentException("JSON file is not readable: " + file.getAbsolutePath());
+        }
+
+        String json;
+        try {
+            json = Files.readString(file.toPath(), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new UncheckedIOException("Unable to read JSON file: " + file.getAbsolutePath(), e);
+        }
+        if (json.isBlank()) {
+            throw new IllegalArgumentException("JSON file is empty: " + file.getAbsolutePath());
+        }
+
+        Object parsed;
+        try {
+            parsed = fromJsonString(json);
+        } catch (RuntimeException e) {
+            throw new IllegalArgumentException("JSON file is malformed: " + file.getAbsolutePath(), e);
+        }
+        if (!(parsed instanceof Map<?, ?> jsonMap)) {
+            throw new IllegalArgumentException("JSON file must contain an object: " + file.getAbsolutePath());
+        }
+        return jsonMap;
     }
 
     public static boolean writeStringToFile(String toWrite, File file, String type) {
