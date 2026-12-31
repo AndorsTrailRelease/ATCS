@@ -139,7 +139,8 @@ public class WorkspaceActions {
             if (!Workspace.isValidWorkspaceRoot(workspaceRoot)) {
                 JOptionPane.showMessageDialog(
                         ATContentStudio.frame,
-                        "The selected folder is not a valid workspace.\nExpected to find '" + Workspace.WS_SETTINGS_FILE_JSON + "' or '" + Workspace.WS_SETTINGS_FILE + "' inside it.",
+                        "The selected folder does not contain valid workspace settings.\nExpected a readable, valid '"
+                                + Workspace.WS_SETTINGS_FILE_JSON + "' or an existing '" + Workspace.WS_SETTINGS_FILE + "' file.",
                         "Open Workspace",
                         JOptionPane.ERROR_MESSAGE
                 );

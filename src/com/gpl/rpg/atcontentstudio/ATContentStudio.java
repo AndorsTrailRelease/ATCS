@@ -369,6 +369,21 @@ public class ATContentStudio {
         }
 
         final File normalizedWorkspaceRoot = workspaceRoot.getAbsoluteFile();
+        File workspaceSettingsFile = new File(normalizedWorkspaceRoot, Workspace.WS_SETTINGS_FILE_JSON);
+        if (workspaceSettingsFile.exists() && !Workspace.isValidWorkspaceRoot(normalizedWorkspaceRoot)) {
+            JOptionPane.showMessageDialog(
+                    frame,
+                    "The workspace settings file is empty, unreadable, malformed, or incompatible:\n"
+                            + workspaceSettingsFile.getAbsolutePath(),
+                    "Unable to Load Workspace",
+                    JOptionPane.ERROR_MESSAGE
+            );
+            if (!STARTED) {
+                showWorkspaceSelector();
+            }
+            return;
+        }
+
         if (!skipLockCheck) {
             WorkspaceInstanceLock.AcquireResult lockResult = WorkspaceInstanceLock.acquireForCurrentProcess(normalizedWorkspaceRoot);
             if (lockResult.isLockedByAnotherProcess()) {
@@ -396,10 +411,12 @@ public class ATContentStudio {
                 new Thread(ATContentStudio::checkUpdate).start();
             }
 
-            frame = new StudioFrame(buildFrameTitle(normalizedWorkspaceRoot));
-            frame.setDefaultCloseOperation(StudioFrame.DO_NOTHING_ON_CLOSE);
-            frame.setVisible(true);
-            SwingUtilities.invokeLater(() -> frame.restoreWorkspaceUiState());
+            SwingUtilities.invokeLater(() -> {
+                frame = new StudioFrame(buildFrameTitle(normalizedWorkspaceRoot));
+                frame.setDefaultCloseOperation(StudioFrame.DO_NOTHING_ON_CLOSE);
+                frame.setVisible(true);
+                SwingUtilities.invokeLater(() -> frame.restoreWorkspaceUiState());
+            });
         });
     }
 

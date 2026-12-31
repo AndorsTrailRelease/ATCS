@@ -162,17 +162,90 @@ public class Workspace implements ProjectTreeNode, Serializable, JsonSerializabl
             return false;
         }
 
-        return new File(workspaceRoot, WS_SETTINGS_FILE_JSON).isFile()
-                || new File(workspaceRoot, WS_SETTINGS_FILE).isFile();
+        File jsonSettingsFile = new File(workspaceRoot, WS_SETTINGS_FILE_JSON);
+        if (jsonSettingsFile.exists()) {
+            try {
+                readWorkspaceJson(jsonSettingsFile);
+                return true;
+            } catch (RuntimeException e) {
+                return false;
+            }
+        }
+
+        return new File(workspaceRoot, WS_SETTINGS_FILE).isFile();
     }
 
     private static Workspace loadWorkspaceFromJson(File workspaceRoot, File settingsFile) {
         Workspace w = new Workspace(workspaceRoot);
-        Map json = FileUtils.mapFromJsonFile(settingsFile);
-        if (json!= null) {
-            w.fromMap(json);
-        }
+        Map<?, ?> json = readWorkspaceJson(settingsFile);
+        w.fromMap(json);
         return w;
+    }
+
+    private static Map<?, ?> readWorkspaceJson(File settingsFile) {
+        Map<?, ?> json = FileUtils.mapFromJsonFile(settingsFile);
+        Object serialVersion = json.get("serialVersionUID");
+        long loadedSerialVersion;
+        if (serialVersion instanceof Number) {
+            loadedSerialVersion = ((Number) serialVersion).longValue();
+        } else if (serialVersion != null) {
+            try {
+                loadedSerialVersion = Long.parseLong(serialVersion.toString());
+            } catch (NumberFormatException e) {
+                throw new IllegalArgumentException("Workspace settings contain an invalid serialVersionUID.", e);
+            }
+        } else {
+            throw new IllegalArgumentException("Workspace settings are missing serialVersionUID.");
+        }
+        if (serialVersionUID != loadedSerialVersion) {
+            throw new IllegalArgumentException("Workspace settings use an unsupported serialVersionUID.");
+        }
+
+        Object preferencesMap = json.get("preferences");
+        if (preferencesMap != null && !(preferencesMap instanceof Map<?, ?>)) {
+            throw new IllegalArgumentException("Workspace settings contain invalid preferences.");
+        }
+        try {
+            new Preferences().fromMap((Map<?, ?>) preferencesMap);
+        } catch (RuntimeException e) {
+            throw new IllegalArgumentException("Workspace settings contain invalid preferences.", e);
+        }
+
+        Object projectNames = json.get("projectsName");
+        if (projectNames != null && !(projectNames instanceof List<?>)) {
+            throw new IllegalArgumentException("Workspace settings contain invalid project names.");
+        }
+        if (projectNames instanceof List<?> names) {
+            for (Object projectName : names) {
+                if (!(projectName instanceof String)) {
+                    throw new IllegalArgumentException("Workspace settings contain an invalid project name.");
+                }
+            }
+        }
+
+        Object projectsOpen = json.get("projectsOpenByName");
+        if (projectsOpen != null && !(projectsOpen instanceof Map<?, ?>)) {
+            throw new IllegalArgumentException("Workspace settings contain invalid project states.");
+        }
+        if (projectsOpen instanceof Map<?, ?> openProjects) {
+            for (Map.Entry<?, ?> entry : openProjects.entrySet()) {
+                if (!(entry.getKey() instanceof String) || !(entry.getValue() instanceof Boolean)) {
+                    throw new IllegalArgumentException("Workspace settings contain an invalid project state.");
+                }
+            }
+        }
+        Object knownMapSourcesFolders = json.get("knownMapSourcesFolders");
+        if (knownMapSourcesFolders != null && !(knownMapSourcesFolders instanceof List<?>)) {
+            throw new IllegalArgumentException("Workspace settings contain invalid map source folders.");
+        }
+        if (knownMapSourcesFolders instanceof List<?> folders) {
+            for (Object folder : folders) {
+                if (!(folder instanceof String)) {
+                    throw new IllegalArgumentException("Workspace settings contain an invalid map source folder.");
+                }
+            }
+        }
+        return json;
     }
 
     public static void saveActive() {
