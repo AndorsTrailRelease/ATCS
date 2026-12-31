@@ -411,10 +411,12 @@ public class ATContentStudio {
                 new Thread(ATContentStudio::checkUpdate).start();
             }
 
-            frame = new StudioFrame(buildFrameTitle(normalizedWorkspaceRoot));
-            frame.setDefaultCloseOperation(StudioFrame.DO_NOTHING_ON_CLOSE);
-            frame.setVisible(true);
-            SwingUtilities.invokeLater(() -> frame.restoreWorkspaceUiState());
+            SwingUtilities.invokeLater(() -> {
+                frame = new StudioFrame(buildFrameTitle(normalizedWorkspaceRoot));
+                frame.setDefaultCloseOperation(StudioFrame.DO_NOTHING_ON_CLOSE);
+                frame.setVisible(true);
+                SwingUtilities.invokeLater(() -> frame.restoreWorkspaceUiState());
+            });
         });
     }
 

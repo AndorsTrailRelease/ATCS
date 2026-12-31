@@ -41,9 +41,14 @@ public class StudioFrame extends JFrame {
 
     final WorkspaceActions actions = new WorkspaceActions();
     private boolean workspaceUiStateRestored = false;
+    private boolean geometryTrackingEnabled = false;
 
     public StudioFrame(String name) {
         super(name);
+        Dimension savedSize = Workspace.activeWorkspace.preferences.windowSize;
+        savedSize = savedSize == null ? new Dimension(800, 600) : new Dimension(savedSize);
+        Point savedLocation = Workspace.activeWorkspace.preferences.windowLocation;
+        savedLocation = savedLocation == null ? null : new Point(savedLocation);
         setIconImage(DefaultIcons.getMainIconImage());
 
         final JSplitPane topDown = new JSplitPane(JSplitPane.VERTICAL_SPLIT);
@@ -74,38 +79,32 @@ public class StudioFrame extends JFrame {
         addComponentListener(new ComponentAdapter() {
             @Override
             public void componentResized(ComponentEvent e) {
-                if (isInNormalWindowState()) {
+                if (geometryTrackingEnabled && isInNormalWindowState()) {
                     Workspace.activeWorkspace.preferences.windowSize = StudioFrame.this.getSize();
                 }
             }
 
             @Override
             public void componentMoved(ComponentEvent e) {
-                if (isInNormalWindowState()) {
+                if (geometryTrackingEnabled && isInNormalWindowState()) {
                     Workspace.activeWorkspace.preferences.windowLocation = StudioFrame.this.getLocation();
                 }
             }
         });
 
-        pack();
         restoreNormalWindowState();
 
-        if (Workspace.activeWorkspace.preferences.windowSize != null) {
-            setSize(Workspace.activeWorkspace.preferences.windowSize);
-        } else {
-            setSize(800, 600);
-        }
+        setSize(savedSize);
 
-        if (isSavedLocationUsable(Workspace.activeWorkspace.preferences.windowLocation)) {
-            setLocation(Workspace.activeWorkspace.preferences.windowLocation);
+        if (isSavedLocationUsable(savedLocation)) {
+            setLocation(savedLocation);
         } else {
             setLocationRelativeTo(null);
         }
 
-        if (Workspace.activeWorkspace.preferences.splittersPositions.get(topDown.getName()) != null) {
-            topDown.setDividerLocation(Workspace.activeWorkspace.preferences.splittersPositions.get(topDown.getName()));
-        } else {
-            topDown.setDividerLocation(0.2);
+        Integer topDownPosition = Workspace.activeWorkspace.preferences.splittersPositions.get(topDown.getName());
+        if (topDownPosition != null) {
+            topDown.setDividerLocation(topDownPosition);
         }
 
         topDown.addPropertyChangeListener(JSplitPane.DIVIDER_LOCATION_PROPERTY, new PropertyChangeListener() {
@@ -115,10 +114,9 @@ public class StudioFrame extends JFrame {
             }
         });
 
-        if (Workspace.activeWorkspace.preferences.splittersPositions.get(leftRight.getName()) != null) {
-            leftRight.setDividerLocation(Workspace.activeWorkspace.preferences.splittersPositions.get(leftRight.getName()));
-        } else {
-            leftRight.setDividerLocation(0.3);
+        Integer leftRightPosition = Workspace.activeWorkspace.preferences.splittersPositions.get(leftRight.getName());
+        if (leftRightPosition != null) {
+            leftRight.setDividerLocation(leftRightPosition);
         }
 
         leftRight.addPropertyChangeListener(JSplitPane.DIVIDER_LOCATION_PROPERTY, new PropertyChangeListener() {
@@ -131,7 +129,16 @@ public class StudioFrame extends JFrame {
         addWindowListener(new WindowAdapter() {
             @Override
             public void windowOpened(WindowEvent e) {
-                SwingUtilities.invokeLater(() -> restoreNormalWindowState());
+                SwingUtilities.invokeLater(() -> {
+                    restoreNormalWindowState();
+                    if (topDownPosition == null) {
+                        topDown.setDividerLocation(0.8);
+                    }
+                    if (leftRightPosition == null) {
+                        leftRight.setDividerLocation(0.3);
+                    }
+                    geometryTrackingEnabled = true;
+                });
             }
 
             @Override
