@@ -50,6 +50,7 @@ java {
 def windowsConsoleMode = providers.gradleProperty('windowsConsoleMode').map { it.toBoolean() }.orElse(false).get()
 def windowsIconFile = file('packaging/Windows/ATCS.ico')
 def linuxIconFile = file('packaging/common/ATCS.png')
+def linuxJpackageResources = layout.buildDirectory.dir('jpackage/linux-resources')
 
 // Application entry point for Gradle run and packaged launchers.
 application {
@@ -220,6 +221,7 @@ def nativePackaging = {
         profile.imageOptions += ['--icon', linuxIconFile.absolutePath]
         profile.installerOptions += [
                 '--icon', linuxIconFile.absolutePath,
+                '--resource-dir', linuxJpackageResources.get().asFile.absolutePath,
                 '--linux-shortcut',
                 '--linux-package-name', 'andors-trail-content-studio',
                 '--linux-menu-group', 'Programming',
@@ -233,6 +235,14 @@ def nativePackaging = {
     }
     profile
 }.call()
+
+// Java 25 may ignore --icon for desktop integration when packaging a prebuilt app image.
+def prepareLinuxJpackageResources = tasks.register('prepareLinuxJpackageResources', Sync) {
+    from(linuxIconFile) {
+        rename { "${nativePackaging.imageName}.png" }
+    }
+    into(linuxJpackageResources)
+}
 
 // Configure Badass Runtime to build the runtime image only
 // (we run jpackage again manually to produce the individual installer packages)
@@ -281,6 +291,9 @@ installerTaskSpecs.each { spec ->
         workingDir = projectDir
 
         dependsOn tasks.named('jpackageImage')
+        if (spec.platform == 'Linux' && org.gradle.internal.os.OperatingSystem.current().isLinux()) {
+            dependsOn prepareLinuxJpackageResources
+        }
 
         def appImageName = org.gradle.internal.os.OperatingSystem.current().isMacOsX() ?
                 "${nativePackaging.imageName}.app" :

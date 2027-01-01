@@ -117,6 +117,15 @@ jobs:
       - name: Build Linux DEB
         run: ./gradlew --no-daemon packageLinuxDeb
 
+      - name: Verify DEB desktop icon
+        shell: bash
+        run: |
+          set -euo pipefail
+          tmp_dir=$(mktemp -d)
+          trap 'rm -rf "$tmp_dir"' EXIT
+          dpkg-deb -x build/distributions/*.deb "$tmp_dir"
+          bash tools/verify-linux-package-icon.sh "$tmp_dir"
+
       - name: Upload Release Assets (deb)
         if: ${{ env.RELEASE_TAG != '' }}
         uses: softprops/action-gh-release@v3
@@ -143,10 +152,19 @@ jobs:
       - name: Install RPM tools
         run: |
           apt-get update
-          apt-get install -y rpm git findutils tar unzip
+          apt-get install -y rpm rpm2cpio git findutils tar unzip
 
       - name: Build Linux RPM
         run: ./gradlew --no-daemon packageLinuxRpm
+
+      - name: Verify RPM desktop icon
+        shell: bash
+        run: |
+          set -euo pipefail
+          tmp_dir=$(mktemp -d)
+          trap 'rm -rf "$tmp_dir"' EXIT
+          rpm2archive build/distributions/*.rpm | tar -xz -C "$tmp_dir"
+          bash tools/verify-linux-package-icon.sh "$tmp_dir"
 
       - name: Upload Release Assets (rpm)
         if: ${{ env.RELEASE_TAG != '' }}
