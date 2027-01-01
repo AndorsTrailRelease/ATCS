@@ -33,6 +33,12 @@ This runs the default build and produces two outputs in `build/libs`:
 Release packaging is done through the `release.yml` GitHub Action workflow, but can be done manually for testing.
 Installers must be built on the target platform, and some native packaging tools must be installed locally.
 
+For a release, commit the version to `res/ATCS_latest` and tag that commit with the same version (for example,
+`v0.7.5` for `0.7.5`). The workflow checks the tag against the version file, ignoring an optional leading `v`,
+and builds all packages from the resolved tagged commit. A mismatch stops the release build before packaging.
+For a manual workflow run, providing a tag applies the same check and uploads assets to that release; leaving
+the tag blank builds the selected dispatch commit without uploading release assets.
+
 Packaged installer outputs are archived under `build/distributions/`.
 
 ### Windows

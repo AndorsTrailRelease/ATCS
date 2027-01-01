@@ -17,12 +17,50 @@ env:
   RELEASE_TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || inputs.tag_name }}
 
 jobs:
+  prepare-release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      commit: ${{ steps.source.outputs.commit }}
+
+    steps:
+      - name: Check out release tag or dispatch commit
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ env.RELEASE_TAG != '' && format('refs/tags/{0}', env.RELEASE_TAG) || github.sha }}
+
+      - name: Validate release version and resolve commit
+        id: source
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -n "$RELEASE_TAG" ]]; then
+            python3 -c '
+          import os
+          from pathlib import Path
+
+          version = Path("res/ATCS_latest").read_text().strip().removeprefix("v")
+          release_tag = os.environ["RELEASE_TAG"]
+          tag = release_tag.removeprefix("v")
+          if not version or tag != version:
+              raise SystemExit(f"Release tag {release_tag!r} does not match res/ATCS_latest ({version!r})")
+          print(f"Release version matches: {version}")
+          '
+          else
+            echo "No release tag supplied; building the dispatch commit without uploading assets."
+          fi
+          echo "commit=$(git rev-parse 'HEAD^{commit}')" >> "$GITHUB_OUTPUT"
+
   build-linux-zip:
+    needs: prepare-release
     runs-on: ubuntu-latest
     container: eclipse-temurin:25-jdk
 
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.prepare-release.outputs.commit }}
 
       - name: Make gradlew executable
         run: chmod +x ./gradlew
@@ -59,11 +97,14 @@ jobs:
             ./build/distributions/ATCS-${{ env.VERSION }}*.zip
 
   build-linux-deb:
+    needs: prepare-release
     runs-on: ubuntu-latest
     container: eclipse-temurin:25-jdk
 
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.prepare-release.outputs.commit }}
 
       - name: Make gradlew executable
         run: chmod +x ./gradlew
@@ -87,11 +128,14 @@ jobs:
             build/distributions/*.deb
 
   build-linux-rpm:
+    needs: prepare-release
     runs-on: ubuntu-latest
     container: eclipse-temurin:25-jdk
 
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.prepare-release.outputs.commit }}
 
       - name: Make gradlew executable
         run: chmod +x ./gradlew
@@ -115,11 +159,14 @@ jobs:
             build/distributions/*.rpm
 
   build-legacy-exe:
+    needs: prepare-release
     runs-on: ubuntu-latest
     container: eclipse-temurin:25-jdk
 
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.prepare-release.outputs.commit }}
 
       - name: Make gradlew executable
         run: chmod +x ./gradlew
@@ -161,10 +208,13 @@ jobs:
           files: ./packaging/Legacy_ATCS_${{ env.VERSION }}_Setup.exe
 
   build-windows:
+    needs: prepare-release
     runs-on: windows-latest
 
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.prepare-release.outputs.commit }}
 
       - name: Set up JDK
         uses: actions/setup-java@v5
@@ -208,10 +258,13 @@ jobs:
             build/distributions/*.msi
 
   build-macos:
+    needs: prepare-release
     runs-on: macos-latest
 
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.prepare-release.outputs.commit }}
 
       - name: Set up JDK
         uses: actions/setup-java@v5
